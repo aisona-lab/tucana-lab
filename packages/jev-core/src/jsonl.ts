@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Local-only JSONL trace writer for Node/server runtimes.
 import * as NodeFS from "node:fs/promises";
 import * as NodePath from "node:path";
 

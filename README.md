@@ -1,55 +1,38 @@
-# Tucana Lab
+# tucana-lab
 
-> **Plano de control open-source y local-first para Machine Learning con modelos Sistema 1 (`Jev` / `kev`): diseñar decisiones tipadas, medir calibración real, curar datasets con Active Learning y orquestar experimentos en Git Worktrees.**
+> Local-first evaluation, calibration (ECE / Brier), active learning, and fine-tune dataset export workbench for System 1 AI decisions.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Telemetry: Zero](https://img.shields.io/badge/Telemetry-Zero-brightgreen.svg)](#transparencia-y-cero-telemetría)
+Part of the **Tucana Suite** alongside [`tucana-code`](../tucana-code), sharing `schemas/decision-trace.schema.json` (`v0.1.0`). MIT licensed, zero telemetry, zero cloud dependencies.
 
----
+## Features (v0.1.0)
 
-## Transparencia y Cero Telemetría
+- **Trace Loader & Inspector:** Open any `decision-trace.jsonl` produced by `tucana-code` (defaults to `TUCANA_TRACE_FILE` or `~/.tucana-code/traces/decision-trace.jsonl`).
+- **Calibration Workbench:** Computes Brier score, Expected Calibration Error (ECE), accuracy, and renders a 10-bin **Reliability Diagram**.
+- **Active Learning Queue:** Sorts unreviewed traces by uncertainty so you label the highest-leverage edge cases first (`A` Approve, `O` Override, `S` Skip, `J`/`K` next/prev) with atomic write-back to `decision-trace.jsonl`.
+- **Fine-Tune JSONL Export:** Converts reviewed traces into chat-style SFT JSONL datasets (`messages` + `metadata`) ready for Qwen / Llama / Mistral fine-tuning.
 
-* **Proyecto independiente:** **Tucana Lab** es una distribución open-source bajo licencia **MIT**, no afiliada ni respaldada por *T3 Tools, Inc.* (ver [NOTICE](./NOTICE) y [LICENSE](./LICENSE)).
-* **Auditado sin telemetría:** Se eliminó el 100% de ingesta analítica (PostHog), trazas cloud (Axiom / T3 Connect), cuentas alojadas (Clerk) y marcas/activos visuales externos. Todos los experimentos, métricas y datasets permanecen en tu máquina.
-
----
-
-## Arquitectura en la Suite Tucana
-
-```text
-tucana-code (Decisiones Sistema 1 en producción)
-    │
-    ▼  exporta decision-trace.jsonl
-schemas/decision-trace.schema.json
-    │
-    ▼  importa en tucana-lab (Batch Eval + Calibración + Active Learning)
-tucana-lab (apps/server + apps/web + packages/jev-core + python/ uv worker)
-```
-
----
-
-## Pilares MVP v0.1
-
-1. **Núcleo Control Plane ML:** UI React + SQLite + Git Worktrees para aislar experimentos y rubrics + worker científico en Python (`uv`) en [`python/`](./python/).
-2. **Estudio de Primitivas Sistema 1 (`packages/jev-core`):** Editor visual y versionado para esquemas `Noul`, `Choice`, `Score` y `Box` con ejecución instantánea y distribución de probabilidades.
-3. **Batch Eval & Arena Comparativa:** Importa CSV, JSONL o `decision-trace.jsonl` de `tucana-code` y compara **Jev vs. `kev`/Qwen local vs. LLM clásico** (precisión, latencia p50/p95 y coste).
-4. **Panel de Calibración ML Real:** Calcula y grafica **ECE (Expected Calibration Error)**, **Brier Score**, curva de confiabilidad (*reliability diagram*) y matriz de confusión.
-5. **Bandeja de *Active Learning* + Export Fine-Tuning:** Filtra registros en zona incierta (p. ej. probabilidad `0.35–0.65`) para etiquetado rápido por teclado y exporta dataset curado (`JSONL`/`Parquet`) para entrenar modelos pequeños (`kev` / LoRA / `JevAny`).
-
----
-
-## Arranque Local en 60s
-
-Requisitos: Node.js `>=22.16.0`, `corepack` (`pnpm@12.14.0`) y `uv` (Python `>=3.11`).
+## Quickstart
 
 ```bash
-cd /Users/carlos/Tucana/tucana-lab
 corepack pnpm install
-corepack pnpm run typecheck
 corepack pnpm run build
-
-# Worker científico Python (uv / python3)
-python3 python/tucana_lab_worker/cli.py --help
+corepack pnpm run start
+# Open http://127.0.0.1:3774
 ```
 
-Puertos por defecto desplazados (`3774` server / `5734` web) y estado en `~/.tucana-lab` para ejecutarse en paralelo con `tucana-code` sin conflictos.
+During development:
+
+```bash
+corepack pnpm run dev
+# API server: http://127.0.0.1:3774
+# Web UI:     http://127.0.0.1:5734
+```
+
+### Python Worker CLI
+
+```bash
+python3 python/tucana_lab_worker/cli.py validate-traces ~/.tucana-code/traces/decision-trace.jsonl
+python3 python/tucana_lab_worker/cli.py calibration-metrics ~/.tucana-code/traces/decision-trace.jsonl --bins 10
+python3 python/tucana_lab_worker/cli.py reliability-bins ~/.tucana-code/traces/decision-trace.jsonl --bins 10
+python3 python/tucana_lab_worker/cli.py export-finetune ~/.tucana-code/traces/decision-trace.jsonl --only-reviewed --out finetune.jsonl
+```

@@ -1,110 +1,63 @@
-import { imageMimeType } from "@tucana/shared/image";
-import type {
-  ChatFileAttachment as ContractChatFileAttachment,
-  ChatImageAttachment as ContractChatImageAttachment,
-  ChatUnknownAttachment as ContractChatUnknownAttachment,
-  MessageId,
-  OrchestrationV2Actor,
-  OrchestrationV2CreationSource,
-  OrchestrationV2PlanArtifact,
-  OrchestrationV2UserMessageInputIntent,
-  PlanId,
-  ProjectScript as ContractProjectScript,
-  ProviderInteractionMode,
-  RunId,
-  RuntimeMode,
-  OrchestrationV2LinkedSender,
-  ScheduledTaskId,
-  ThreadId,
-} from "@tucana/contracts";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
-  ThreadRuntimeSummary,
-} from "@tucana/client-runtime/state/shell";
-import type { ThreadCheckpointSummary } from "@tucana/client-runtime/state/thread-checkpoints";
-import { videoMimeType } from "@tucana/shared/video";
+export type HumanFeedbackStatus = "approved" | "overridden" | "corrected_label";
 
-export { videoMimeType } from "@tucana/shared/video";
-
-export type SessionPhase = "disconnected" | "connecting" | "ready" | "running";
-export const DEFAULT_RUNTIME_MODE: RuntimeMode = "full-access";
-
-export const DEFAULT_INTERACTION_MODE: ProviderInteractionMode = "default";
-export const DEFAULT_THREAD_TERMINAL_HEIGHT = 280;
-export const DEFAULT_THREAD_TERMINAL_ID = "term-1";
-export const MAX_TERMINALS_PER_GROUP = 4;
-export type ProjectScript = ContractProjectScript;
-
-export interface ThreadTerminalGroup {
-  id: string;
-  terminalIds: string[];
-  splitDirection?: "horizontal" | "vertical";
+export interface DecisionTraceRecord {
+  readonly schema_version: "0.1.0";
+  readonly trace_id: string;
+  readonly timestamp: string;
+  readonly source: "tucana-code" | "tucana-lab";
+  readonly model: string;
+  readonly model_mode?: "api" | "local";
+  readonly latency_ms: number;
+  readonly cost_usd: number;
+  readonly primitive: "noul" | "choice" | "score" | "box";
+  readonly schema_name: string;
+  readonly input_state: Record<string, unknown>;
+  readonly prediction: {
+    readonly value: unknown;
+    readonly probabilities: Record<string, number> | number;
+    readonly confidence?: number;
+  };
+  readonly human_feedback: {
+    readonly status: HumanFeedbackStatus;
+    readonly corrected_label?: unknown;
+    readonly notes?: string;
+    readonly reviewed_at?: string;
+  } | null;
+  readonly metadata?: {
+    readonly thread_id?: string;
+    readonly tags?: ReadonlyArray<string>;
+  };
 }
 
-export interface ChatImageAttachment extends ContractChatImageAttachment {
-  readonly previewUrl?: string;
+export interface TraceSummaryMetrics {
+  readonly total: number;
+  readonly reviewed: number;
+  readonly unreviewed: number;
+  readonly approved: number;
+  readonly overridden: number;
+  readonly escalated: number;
+  readonly autoApproved: number;
+  readonly blocked: number;
+  readonly totalCostUsd: number;
+  readonly avgLatencyMs: number;
 }
 
-export interface ChatFileAttachment extends ContractChatFileAttachment {
-  readonly previewUrl?: string;
-  readonly downloadable?: boolean;
-  readonly htmlRender?: boolean;
+export interface ReliabilityBin {
+  readonly bin_index: number;
+  readonly lower: number;
+  readonly upper: number;
+  readonly count: number;
+  readonly avg_confidence: number | null;
+  readonly avg_accuracy: number | null;
+  readonly gap: number;
 }
 
-// Render unknown attachment contracts as inert rows so newer servers cannot crash older clients.
-export type ChatUnknownAttachment = ContractChatUnknownAttachment;
-
-export type ChatAttachment = ChatImageAttachment | ChatFileAttachment | ChatUnknownAttachment;
-
-export function isImageAttachment(attachment: ChatAttachment): attachment is ChatImageAttachment {
-  // Legacy file attachments can be images; unknown types must never be reclassified by name.
-  if (attachment.type === "image") return true;
-  return attachment.type === "file" && imageMimeType(attachment) !== null;
+export interface CalibrationReport {
+  readonly activeTraceFile?: string;
+  readonly reviewed_count: number;
+  readonly brier_score: number;
+  readonly ece: number;
+  readonly accuracy: number;
+  readonly avg_confidence: number;
+  readonly bins: ReadonlyArray<ReliabilityBin>;
 }
-
-export function isFileAttachment(attachment: ChatAttachment): attachment is ChatFileAttachment {
-  // Keep disjoint from isImageAttachment so independently filtered sets do not render legacy images twice.
-  return attachment.type === "file" && !isImageAttachment(attachment);
-}
-
-export function isVideoAttachment(attachment: ChatFileAttachment): boolean {
-  return videoMimeType(attachment) !== null;
-}
-
-export interface ChatMessage {
-  readonly context?: import("@tucana/contracts").OrchestrationMessageContext | undefined;
-  readonly id: MessageId;
-  readonly role: "user" | "assistant" | "system";
-  readonly text: string;
-  readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
-  readonly runId: RunId | null;
-  readonly streaming: boolean;
-  readonly createdBy?: OrchestrationV2Actor;
-  readonly creationSource?: OrchestrationV2CreationSource;
-  readonly scheduledTaskId?: ScheduledTaskId;
-  readonly senderThreadId?: ThreadId;
-  readonly linkedSender?: OrchestrationV2LinkedSender;
-  readonly idleCompaction?: import("@tucana/contracts").OrchestrationV2IdleCompaction;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
-}
-
-export interface ProposedPlan {
-  readonly id: PlanId;
-  readonly runId: RunId | null;
-  readonly planMarkdown: string;
-  readonly status: OrchestrationV2PlanArtifact["status"];
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-export type TurnDiffFileChange = ThreadCheckpointSummary["files"][number];
-export type TurnDiffSummary = ThreadCheckpointSummary;
-
-export type Project = EnvironmentProject;
-export type Thread = EnvironmentThreadShell;
-export type ThreadShell = EnvironmentThreadShell;
-
-export type SidebarThreadSummary = EnvironmentThreadShell;
-export type ThreadSession = ThreadRuntimeSummary;

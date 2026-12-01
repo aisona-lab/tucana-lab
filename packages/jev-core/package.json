@@ -6,21 +6,23 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "import": "./src/index.ts"
+      "import": "./dist/index.js"
     },
     "./types": {
       "types": "./src/types.ts",
-      "import": "./src/types.ts"
+      "import": "./dist/types.js"
     },
     "./jsonl": {
       "types": "./src/jsonl.ts",
-      "import": "./src/jsonl.ts"
+      "import": "./dist/jsonl.js"
     }
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@types/node": "catalog:"
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
   }
 }
