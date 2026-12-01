@@ -10,7 +10,8 @@
     "build": "corepack pnpm --filter @tucana/jev-core build && corepack pnpm --filter @tucana/lab-server build && corepack pnpm --filter @tucana/lab-web build",
     "typecheck": "corepack pnpm -r typecheck",
     "test": "corepack pnpm -r --if-present test",
-    "start": "corepack pnpm --filter @tucana/lab-server start"
+    "start": "corepack pnpm --filter @tucana/lab-server start",
+    "verify:parity": "node scripts/verify-contract-parity.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",

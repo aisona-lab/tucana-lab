@@ -54,10 +54,40 @@ export interface ReliabilityBin {
 
 export interface CalibrationReport {
   readonly activeTraceFile?: string;
+  readonly feedbackFile?: string;
   readonly reviewed_count: number;
   readonly brier_score: number;
   readonly ece: number;
   readonly accuracy: number;
   readonly avg_confidence: number;
   readonly bins: ReadonlyArray<ReliabilityBin>;
+}
+
+export interface System0RuleCandidate {
+  readonly id: string;
+  readonly action: "allow" | "block";
+  readonly match_type: "exact";
+  readonly command: string;
+  readonly approved: boolean;
+  readonly support_count: number;
+  readonly source_trace_ids: ReadonlyArray<string>;
+  readonly reason: string;
+}
+
+export interface PolicyCalibration {
+  readonly schema_version: "0.1.0";
+  readonly generated_at: string;
+  readonly source_trace_file?: string;
+  readonly metrics: {
+    readonly reviewed_count: number;
+    readonly ece: number;
+    readonly brier_score: number;
+    readonly accuracy: number;
+  };
+  readonly recommended_noul_thresholds: {
+    readonly auto_allow_min: number;
+    readonly auto_block_max: number;
+  };
+  readonly system0_rule_candidates: ReadonlyArray<System0RuleCandidate>;
+  readonly output?: string;
 }

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import * as NodePath from "node:path";
 import { promisify } from "node:util";
+import type { PolicyCalibration } from "@tucana/jev-core";
 
 const execFileAsync = promisify(execFile);
 
@@ -35,6 +36,10 @@ export interface FineTuneExportReport {
   readonly output?: string;
   readonly records?: ReadonlyArray<unknown>;
 }
+
+export type PolicyCalibrationReport = PolicyCalibration & {
+  readonly output?: string;
+};
 
 export function resolvePythonWorkerPath(): string {
   if (process.env.TUCANA_LAB_PYTHON_WORKER) {
@@ -73,16 +78,25 @@ export function validateTracesWithWorker(traceFilePath: string): Promise<Validat
 export function computeCalibrationWithWorker(
   traceFilePath: string,
   bins = 10,
+  feedbackFilePath?: string,
 ): Promise<CalibrationReport> {
-  return runWorkerJson<CalibrationReport>(["reliability-bins", traceFilePath, "--bins", String(bins)]);
+  const args = ["reliability-bins", traceFilePath, "--bins", String(bins)];
+  if (feedbackFilePath) {
+    args.push("--feedback", feedbackFilePath);
+  }
+  return runWorkerJson<CalibrationReport>(args);
 }
 
 export function exportFineTuneWithWorker(input: {
   readonly traceFilePath: string;
   readonly outPath?: string;
   readonly onlyReviewed?: boolean;
+  readonly feedbackFilePath?: string;
 }): Promise<FineTuneExportReport> {
   const args = ["export-finetune", input.traceFilePath];
+  if (input.feedbackFilePath) {
+    args.push("--feedback", input.feedbackFilePath);
+  }
   if (input.outPath) {
     args.push("--out", input.outPath);
   }
@@ -90,4 +104,19 @@ export function exportFineTuneWithWorker(input: {
     args.push("--only-reviewed");
   }
   return runWorkerJson<FineTuneExportReport>(args);
+}
+
+export function exportPolicyWithWorker(input: {
+  readonly traceFilePath: string;
+  readonly outPath?: string;
+  readonly feedbackFilePath?: string;
+}): Promise<PolicyCalibrationReport> {
+  const args = ["export-policy", input.traceFilePath];
+  if (input.feedbackFilePath) {
+    args.push("--feedback", input.feedbackFilePath);
+  }
+  if (input.outPath) {
+    args.push("--out", input.outPath);
+  }
+  return runWorkerJson<PolicyCalibrationReport>(args);
 }

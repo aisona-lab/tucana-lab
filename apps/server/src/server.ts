@@ -1,5 +1,6 @@
 import * as NodeFS from "node:fs/promises";
 import * as NodeHTTP from "node:http";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { HumanFeedback } from "@tucana/jev-core";
 
@@ -8,6 +9,7 @@ import {
   filterAndSortTraces,
   readTraceFile,
   resolveDefaultTraceFilePath,
+  resolveFeedbackFilePath,
   summarizeTraces,
   type TraceFilter,
   type TraceSort,
@@ -15,6 +17,7 @@ import {
 import {
   computeCalibrationWithWorker,
   exportFineTuneWithWorker,
+  exportPolicyWithWorker,
   validateTracesWithWorker,
 } from "./worker.ts";
 
@@ -39,6 +42,15 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
 };
+
+function expandHomePath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (trimmed === "~") return NodeOS.homedir();
+  if (trimmed.startsWith("~/") || trimmed.startsWith("~\\")) {
+    return NodePath.join(NodeOS.homedir(), trimmed.slice(2));
+  }
+  return trimmed;
+}
 
 function sendJson(res: NodeHTTP.ServerResponse, statusCode: number, payload: unknown): void {
   const body = JSON.stringify(payload);
@@ -121,6 +133,7 @@ export function createLabServer(options: LabServerOptions = {}) {
           ok: true,
           service: "tucana-lab",
           activeTraceFile,
+          feedbackFile: resolveFeedbackFilePath(activeTraceFile),
           traceCount: records.length,
         });
         return;
@@ -143,6 +156,7 @@ export function createLabServer(options: LabServerOptions = {}) {
         const records = await readTraceFile(activeTraceFile);
         sendJson(res, 200, {
           activeTraceFile,
+          feedbackFile: resolveFeedbackFilePath(activeTraceFile),
           validation,
           summary: summarizeTraces(records),
         });
@@ -156,6 +170,7 @@ export function createLabServer(options: LabServerOptions = {}) {
         const traces = filterAndSortTraces(records, filterParam, sortParam);
         sendJson(res, 200, {
           activeTraceFile,
+          feedbackFile: resolveFeedbackFilePath(activeTraceFile),
           summary: summarizeTraces(records),
           traces,
         });
@@ -165,7 +180,11 @@ export function createLabServer(options: LabServerOptions = {}) {
       if (req.method === "GET" && pathname === "/api/calibration") {
         const rawBins = Number(url.searchParams.get("bins") ?? "10");
         const bins = Number.isFinite(rawBins) && rawBins > 0 ? Math.floor(rawBins) : 10;
-        const calibration = await computeCalibrationWithWorker(activeTraceFile, bins);
+        const calibration = await computeCalibrationWithWorker(
+          activeTraceFile,
+          bins,
+          resolveFeedbackFilePath(activeTraceFile),
+        );
         sendJson(res, 200, {
           activeTraceFile,
           ...calibration,
@@ -199,7 +218,11 @@ export function createLabServer(options: LabServerOptions = {}) {
           return;
         }
         const records = await readTraceFile(activeTraceFile);
-        const calibration = await computeCalibrationWithWorker(activeTraceFile, 10);
+        const calibration = await computeCalibrationWithWorker(
+          activeTraceFile,
+          10,
+          resolveFeedbackFilePath(activeTraceFile),
+        );
         sendJson(res, 200, {
           trace: updated,
           summary: summarizeTraces(records),
@@ -218,12 +241,70 @@ export function createLabServer(options: LabServerOptions = {}) {
           : undefined;
         const report = await exportFineTuneWithWorker({
           traceFilePath: activeTraceFile,
+          feedbackFilePath: resolveFeedbackFilePath(activeTraceFile),
           ...(outPath ? { outPath } : {}),
           onlyReviewed: body.onlyReviewed ?? true,
         });
         sendJson(res, 200, {
           activeTraceFile,
           ...report,
+        });
+        return;
+      }
+
+      if (req.method === "POST" && pathname === "/api/export-policy") {
+        const body = await readJsonBody<{
+          readonly outPath?: string;
+          readonly feedbackPath?: string;
+          readonly preview?: boolean;
+          readonly selectedRuleIds?: ReadonlyArray<string>;
+        }>(req);
+        const rawOutPath = typeof body.outPath === "string" ? body.outPath.trim() : "";
+        const resolvedOutPath = rawOutPath
+          ? NodePath.resolve(expandHomePath(rawOutPath))
+          : undefined;
+        const feedbackFilePath =
+          typeof body.feedbackPath === "string" && body.feedbackPath.trim()
+            ? NodePath.resolve(expandHomePath(body.feedbackPath))
+            : resolveFeedbackFilePath(activeTraceFile);
+        const computedPolicy = await exportPolicyWithWorker({
+          traceFilePath: activeTraceFile,
+          feedbackFilePath,
+        });
+        const selectedSet = Array.isArray(body.selectedRuleIds)
+          ? new Set(body.selectedRuleIds.filter((id): id is string => typeof id === "string"))
+          : null;
+        const { output: _ignoredOutput, ...policyBase } = computedPolicy;
+        const filteredPolicy = selectedSet
+          ? {
+              ...policyBase,
+              system0_rule_candidates: policyBase.system0_rule_candidates.filter((candidate) =>
+                selectedSet.has(candidate.id),
+              ),
+            }
+          : policyBase;
+
+        let writtenPath: string | undefined;
+        if (resolvedOutPath && !body.preview) {
+          await NodeFS.mkdir(NodePath.dirname(resolvedOutPath), { recursive: true });
+          const tmpPath = `${resolvedOutPath}.${process.pid}.${Date.now()}.tmp`;
+          try {
+            await NodeFS.writeFile(
+              tmpPath,
+              `${JSON.stringify(filteredPolicy, null, 2)}\n`,
+              "utf8",
+            );
+            await NodeFS.rename(tmpPath, resolvedOutPath);
+            writtenPath = resolvedOutPath;
+          } catch (writeErr) {
+            await NodeFS.rm(tmpPath, { force: true }).catch(() => {});
+            throw writeErr;
+          }
+        }
+
+        sendJson(res, 200, {
+          ...filteredPolicy,
+          ...(writtenPath ? { output: writtenPath } : {}),
         });
         return;
       }

@@ -5,7 +5,7 @@
 ## 1. Architecture (Clean Option B — Zero Effect)
 
 - **Workspace:** Pure Node/TypeScript + React 19 + Python 3 stdlib worker (`$0` infra, local-only, MIT licensed).
-- **Server (`apps/server`, `@tucana/lab-server`, port `3774`):** Zero-framework Node HTTP server (`node:http` + `node:child_process`) serving `/api/*` endpoints and bundled `apps/web/dist` static assets, persisting `human_feedback` atomically back to local `decision-trace.jsonl` files.
+- **Server (`apps/server`, `@tucana/lab-server`, port `3774`):** Zero-framework Node HTTP server (`node:http` + `node:child_process`) serving `/api/*` endpoints and bundled `apps/web/dist` static assets, persisting human reviews to append-only sibling `feedback.jsonl` files without mutating `decision-trace.jsonl`.
 - **Web (`apps/web`, `@tucana/lab-web`, port `5734` in dev):** Lightweight Vite + React 19 + TypeScript UI featuring:
   1. **Traces & Loader** — Load local `.jsonl` files, inspect System 0 / System 1 verdicts, latency, and USD spend.
   2. **Calibration** — Live Expected Calibration Error (ECE), Brier score, and an SVG Reliability Diagram across confidence bins.

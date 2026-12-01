@@ -15,26 +15,26 @@ export function TucanaLogo(props: SVGProps<SVGSVGElement>) {
     >
       <polyline
         points="16,44 62,14 98,35 84,65"
-        stroke="currentColor"
+        stroke="var(--accent-constellation)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity="0.82"
+        opacity="0.85"
       />
       <polyline
         points="16,44 26,60 40,62 62,14"
-        stroke="currentColor"
+        stroke="var(--accent-constellation)"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        opacity="0.82"
+        opacity="0.85"
       />
       {[
         { cx: 16, cy: 44, r: 2.8 },
         { cx: 26, cy: 60, r: 2.4 },
         { cx: 40, cy: 62, r: 2.8 },
         { cx: 62, cy: 14, r: 3.4 },
-        { cx: 98, cy: 35, r: 4.0 },
+        { cx: 98, cy: 35, r: 4.2 },
         { cx: 84, cy: 65, r: 2.8 },
       ].map((star, idx) => (
         <circle
@@ -42,7 +42,9 @@ export function TucanaLogo(props: SVGProps<SVGSVGElement>) {
           cx={star.cx}
           cy={star.cy}
           r={star.r}
-          fill={idx === 4 ? "#f5c451" : "#f8fafc"}
+          fill={idx === 4 ? "var(--accent-star)" : "var(--accent-constellation)"}
+          stroke={idx === 4 ? "var(--accent-constellation)" : "var(--bg-surface)"}
+          strokeWidth={idx === 4 ? 1.1 : 0.75}
         />
       ))}
     </svg>

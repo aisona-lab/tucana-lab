@@ -8,8 +8,8 @@ Part of the **Tucana Suite** alongside [`tucana-code`](../tucana-code), sharing 
 
 - **Trace Loader & Inspector:** Open any `decision-trace.jsonl` produced by `tucana-code` (defaults to `TUCANA_TRACE_FILE` or `~/.tucana-code/traces/decision-trace.jsonl`).
 - **Calibration Workbench:** Computes Brier score, Expected Calibration Error (ECE), accuracy, and renders a 10-bin **Reliability Diagram**.
-- **Active Learning Queue:** Sorts unreviewed traces by uncertainty so you label the highest-leverage edge cases first (`A` Approve, `O` Override, `S` Skip, `J`/`K` next/prev) with atomic write-back to `decision-trace.jsonl`.
-- **Fine-Tune JSONL Export:** Converts reviewed traces into chat-style SFT JSONL datasets (`messages` + `metadata`) ready for Qwen / Llama / Mistral fine-tuning.
+- **Active Learning Queue:** Sorts unreviewed traces by uncertainty so you label the highest-leverage edge cases first (`A` Approve, `O` Override, `S` Skip, `J`/`K` next/prev) with append-only `feedback.jsonl` persistence (keeping `decision-trace.jsonl` immutable).
+- **Policy & Fine-Tune Export:** Export calibrated thresholds and human-approved `System 0` rules to `policy-calibration.json`, or export chat-style SFT JSONL datasets (`messages` + `metadata`) ready for Qwen / Llama / Mistral fine-tuning.
 
 ## Quickstart
 
